@@ -7,8 +7,8 @@ masses (and the tail shape) are common to all cells: the fit is the sum of the c
 binned -2 ln L, so the masses are measured from all cells at once.
 
 Compared with the inclusive fit, look at:
-- the masses and their statistical errors (do they move, and is the fit more precise?);
-- the goodness of fit per cell and in total (does the shape describe each cell?);
+- the masses and their statistical errors;
+- the goodness of fit per cell and in total;
 - sigma_1S per cell (the resolution map; the paper parameterizes it as linear in pT and y).
 
 Selection: softer muon pT >= MIN_MUON_PT and the paper's fiducial region 2.0 < y < 4.5,
@@ -49,7 +49,7 @@ cells, results = ups.fitting.fit_kinematic_cells(model, events, args.signal, inc
 print(f"simultaneous fit: {len(cells)} cells ({len(Y_EDGES) - 1} y x {len(PT_EDGES) - 1} pT), {args.signal}")
 m = results[0].minuit
 print(f"valid={m.valid}, accurate covariance={m.fmin.has_accurate_covar}, {sum(not f for f in m.fixed)} free parameters")
-# Over-parametrisation check: the shared tail shape is fixed by all cells together, but could still
+# Over-parametrization check: the shared tail shape is fixed by all cells together, but could still
 # trade off against the per-cell widths (a correlation near +-1 = only a combination is constrained)
 correlations = ups.compare.strong_correlations(results[0])
 print("|correlation| >= 0.5: " + (", ".join(f"{a}/{b} {rho:+.2f}" for a, b, rho in correlations) or "none"))
@@ -87,8 +87,7 @@ ups.save_json({"y_edges": Y_EDGES, "pt_edges": PT_EDGES, "valid": m.valid, "valu
                "total_gof": total, "cells": cells, "strong_correlations": correlations},
               f"kinematic_bins_{tag}.json", args.dataset)
 
-# Where does the model fail? Pulls of the worst cell: a smooth curve across the whole window
-# points at the background shape, structure at the peaks at the signal shape.
+# Check where model "fails" i.e. the cell where chi2 is highest
 worst = int(np.argmax(chi2_cells))
 c = cells[worst]
 ups.plotting.plot_fit(results[worst], title="",

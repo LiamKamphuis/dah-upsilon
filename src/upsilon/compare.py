@@ -1,13 +1,13 @@
 """Goodness of fit and model comparison for :class:`FitResult` s.
 
 - :func:`gof`: Baker-Cousins likelihood-ratio chi2 of the binned data against the
-  fitted model, and its p-value. The main "does this model describe the data" test.
+  fitted model, and its p-value. Standard assessment of goodness of fit.
 - :func:`runs_test`: Wald-Wolfowitz runs test on the signs of the bin residuals.
-  Sensitive to *structured* misfit (e.g. model low in the tail, high in the core)
-  that chi2 dilutes over many bins.
-- :func:`likelihood_ratio`: Wilks test between two *nested* fits to the same data.
-- :func:`information_criteria`: AIC and BIC; only differences between fits to the
-  same data mean anything. Use for non-nested pairs (Crystal Ball vs double Gaussian).
+  Sensitive to structured misfit (e.g. model low in the tail, high in the core)
+  for a different test to the standard chi2.
+- :func:`likelihood_ratio`: Wilks test between two nested fits to the same data.
+- :func:`information_criteria`: AIC and BIC; for direct comparison of two different
+  models with different punishments for overparameterization.
 - :func:`table`: all of the above for several fits, for picking a baseline.
 
 ``FitResult.nll`` is iminuit's ``fval`` = -2 ln L + const, where the constant depends
@@ -69,7 +69,7 @@ def gof(result: FitResult, bins: int = 250) -> TestResult:
 
     Asymptotically chi2(ndof) when expected counts per bin are large (>~ 5).
     For a binned fit this equals ``result.nll``. For an unbinned fit the parameters
-    did not minimise this statistic, so it sits slightly above the binned minimum
+    did not minimize this statistic, so it sits slightly above the binned minimum
     and the p-value is a little conservative.
     """
     n, mu = _counts_and_expected(result, bins)
@@ -106,9 +106,9 @@ def runs_test(result: FitResult, bins: int = 250) -> Runs:
 def likelihood_ratio(simple: FitResult, complex_: FitResult) -> TestResult:
     """-2 Delta ln L between nested fits, p-value from chi2(Delta k) (Wilks).
 
-    Caveat: when the simple model sits on the *boundary* of the complex one
+    Caveat: when the simple model sits on the boundary of the complex one
     (double-Gaussian frac -> 0, Crystal Ball alpha -> inf) Wilks' conditions fail and
-    the chi2 p-value is only approximate; calibrate with toys if it matters.
+    the chi2 p-value is only approximate.
     """
     if (simple.binned != complex_.binned or len(simple.data) != len(complex_.data)
             or simple.model.window != complex_.model.window
@@ -129,8 +129,6 @@ def information_criteria(result: FitResult) -> InformationCriteria:
 
 def table(results: dict[str, FitResult], bins: int = 250) -> str:
     """One row per fit: k, chi2/ndof and p, runs p, and AIC/BIC relative to the best fit.
-
-    All fits must be to the same data in the same window for the Delta columns to mean anything.
     """
     rows = {name: (information_criteria(r), gof(r, bins), runs_test(r, bins)) for name, r in results.items()}
     aic0 = min(ic.aic for ic, _, _ in rows.values())
@@ -148,8 +146,10 @@ def table(results: dict[str, FitResult], bins: int = 250) -> str:
 def strong_correlations(result: FitResult, threshold: float = 0.5) -> list[tuple[str, str, float]]:
     """Pairs of free parameters with |correlation| >= ``threshold``, strongest first.
 
-    A correlation near +-1 means the data constrain only a combination of the two: the fit can
-    trade one for the other at almost no cost in -2 ln L, so each one's error is large.
+    Strong correlations between parameters will be hard for the minimizer to resolve,
+    as many pairs of correlated parameters will yield similar fits (i.e. data does not
+    constrain the fit). This accompanies fit results as a warning that the fit may not
+    be fully resolved. Threshold is arbitrary, though 0.5 is a good starting point.
     """
     free = [n for n, f in zip(result.minuit.parameters, result.minuit.fixed) if not f]
     corr = result.minuit.covariance.correlation()
@@ -159,21 +159,21 @@ def strong_correlations(result: FitResult, threshold: float = 0.5) -> list[tuple
 
 def profile_scan(result: FitResult, name: str, size: int = 31, bound: float = 3.0) -> tuple[np.ndarray, np.ndarray]:
     """Profile likelihood of parameter ``name``: Delta(-2 ln L) on a grid of ``size`` points
-    within +-``bound`` HESSE errors, re-minimising all other parameters at each point.
+    within +-``bound`` HESSE errors, re-minimizing all other parameters at each point.
 
     Delta = 1 crosses at the 68% interval (what MINOS reports). Overlaying the
     profiles of several models shows whether a model choice moves the parameter
-    by more than its statistical error: the question that matters for a measurement,
-    even when every model fails goodness of fit.
+    by more than its statistical error. Relevant as our goal is measuring peak values,
+    and we want to know what choices may affect our measurement.
     """
     x, y, _ = result.minuit.mnprofile(name, size=size, bound=bound, subtract_min=False)
     return x, y - result.nll
 
 
 def fixed_scan(result: FitResult, name: str, size: int = 101, bound: float = 3.0) -> tuple[np.ndarray, np.ndarray]:
-    """Delta(-2 ln L) along parameter ``name`` with every other parameter held *fixed* at its
-    best-fit value (no re-minimisation). Narrower than :func:`profile_scan` when ``name`` is
-    correlated with other parameters: it ignores what they could absorb."""
+    """Delta(-2 ln L) along parameter ``name`` with every other parameter held fixed at its
+    best-fit value (no re-minimization). Narrower than :func:`profile_scan` when ``name`` is
+    correlated with other parameters."""
     x, y = result.minuit.profile(name, size=size, bound=bound, subtract_min=False)
     return x, y - result.nll
 

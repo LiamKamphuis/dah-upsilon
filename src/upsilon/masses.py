@@ -7,8 +7,6 @@ The fitted masses sit a few MeV below PDG. Two effects can do that:
 - a *shape bias* b: how far a model's mu lands from the true mass because of how
   it handles the radiative tail. Measured on simulation, where the true mass is known.
 
-Everything works on the vector of the three masses and its 3x3 covariance
-(order ``PEAKS``), so the correlations between peaks carry through.
 """
 from __future__ import annotations
 
@@ -73,8 +71,8 @@ def shape_bias(signal: str, mc_mass: np.ndarray, m_true: float = MC_MASS["1S"],
                window: tuple[float, float] = (9.0, 9.9)) -> Bias:
     """Fit simulation (pure Upsilon(1S)) with ``signal`` and return mu_fit - m_true.
 
-    ``m_true`` is the mass the simulation was *generated* with: the PDG 2016 value
-    (``MC_MASS``), not today's ``PDG_MASS``, which is 0.1 MeV higher for the 1S.
+    ``m_true`` is the mass the simulation was assumed to be generated with
+     (PDG 2016 value, ``MC_MASS``)
     """
     model = build_model(("1S",), signal=signal, window=window, background=None)
     r = fit(model, mc_mass, progress=False)

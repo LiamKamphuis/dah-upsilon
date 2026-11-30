@@ -5,16 +5,6 @@ paper, arXiv:2312.01772). Fit the 1S peak in bins of a variable and quote
 alpha_eff = mu / m_PDG - 1 per bin. The radiative-tail shape bias also moves mu, by an amount
 that depends on the resolution and so on the kinematics, so simulation (perfect momentum scale)
 is fitted in the same bins: alpha_data - alpha_MC is the detector effect, up to one constant.
-
-This is a systematic check, not a model of alpha: per variable, data - MC is fitted with a
-constant, and its chi2 and spread (max - min over the bins) are compared with the 3e-4 the paper
-assigns for the variation of alpha across decay modes and kinematics (its Sec. 6).
-
-- p: the paper shows alpha against momentum (its Fig. 5). Curvature (alignment) biases are
-  charge dependent and mostly cancel in a dimuon mass, so no functional form in p is assumed.
-- softer-muon pT: the selection variable. If data - MC is flat here, the mass drift across
-  pT slices in 03_selection.py is a shape/resolution effect, present in simulation too, not a
-  calibration problem.
 """
 import argparse
 
@@ -40,7 +30,7 @@ def variables(events):
     return {"p": events["p"], "pt_min": np.minimum(events["pt1"], events["pt2"])}
 
 
-def make_fitter(mass, background):
+def make_fitter(mass, background: bool):
     """fit_cell(selection) for one sample: mu and sigma float per bin, the tail shape is fixed
     to the sample's inclusive fit (floated per bin, the four tail parameters are not constrained)."""
     model = ups.build_model(("1S",), signal=BASELINE_SIGNAL, window=(9.0, 9.9),

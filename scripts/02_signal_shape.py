@@ -19,7 +19,7 @@ parser.add_argument("--signal", default="all", choices=["all", *SHAPES])
 parser.add_argument("--binned", action="store_true", help="much faster; recommended for --dataset full")
 args = parser.parse_args()
 
-mc = ups.select_muons(ups.load("mc"))["mass"]  # same selection on simulation and data
+mc = ups.select_muons(ups.load("mc"))["mass"]
 mass = ups.select_muons(ups.load(args.dataset))["mass"]
 fits = {"gauss": ups.fit(ups.build_model(), mass, binned=args.binned)}
 # Selected-data plots are named shape_fit_* so they do not overwrite 01's unselected fit_3peaks_*

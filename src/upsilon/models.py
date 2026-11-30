@@ -25,17 +25,11 @@ Limits = tuple[float | None, float | None]
 #: PDG Monte Carlo IDs of the Upsilon(nS) states, used as starting vals.
 PDG_ID = {"1S": 553, "2S": 100553, "3S": 200553}
 PDG_MASS = {peak: Particle.from_pdgid(pid).mass / 1e3 for peak, pid in PDG_ID.items()}
-#: Masses the simulation was generated with, in GeV/c^2: the PDG values of its time.
-#: C. Patrignani et al. (Particle Data Group), Chin. Phys. C 40, 100001 (2016), listings:
-#: 9460.30 +- 0.26, 10023.26 +- 0.31, 10355.2 +- 0.5 MeV (1S identical in the 2014 edition).
-#: Which edition the generator used is our assumption (2015 data, 2015/16 simulation).
 MC_MASS = {"1S": 9.46030, "2S": 10.02326, "3S": 10.3552}
 
 
 @dataclass(frozen=True)
 class Param:
-    """A shape parameter: local name, starting value and limits."""
-
     name: str
     start: float
     limits: Limits = (None, None)
@@ -99,10 +93,10 @@ class DoubleGaussian(Shape):
 
     ``ratio = sigma_wide / sigma`` (>1) and ``frac`` (narrow fraction). A ratio
     rather than two free widths reduces their correlation and stops the
-    components swapping roles: worth discussing as a model choice.
+    components swapping roles.
 
     Each component is truncated and normalized on the window separately, so
-    ``frac`` is the narrow fraction *inside the window*, not on the real line.
+    ``frac`` is the narrow fraction inside the window.
     """
 
     PARAMS = (
@@ -129,8 +123,7 @@ class CrystalBall(Shape):
     ``alpha`` is where the tail starts, in units of ``sigma`` below ``mu``, and
     ``n`` is the power-law exponent (scipy's ``beta`` and ``m``). The shape is
     truncated and normalized on the window via scipy's cdf. ``alpha`` and ``n`` are
-    strongly anti-correlated (a tail starting nearer the core but falling faster looks
-    alike), and on data the tail also trades against the background under it.
+    strongly anti-correlated and on data the tail also trades against the background under it.
     """
 
     PARAMS = (
@@ -161,11 +154,6 @@ class CrystalBall(Shape):
 class DoubleCrystalBall(Shape):
     """Two Crystal Balls sharing ``mu``, ``alpha`` and ``n``, with widths ``sigma`` and
     ``ratio * sigma`` and narrow fraction ``frac``.
-
-    Why: the mass resolution varies with the kinematics (sigma_1S ~ 32-65 MeV across the
-    (pT, y) cells of scripts/04_kinematic_bins.py), so the inclusive peak is a blend of widths:
-    a sharper core and heavier wings than one Crystal Ball. The LHCb paper uses this shape
-    for its mass-model systematic.
 
     ``alpha`` is in units of each component's own sigma, so the two tails start at
     different masses (a modelling choice; an absolute tail start is the alternative).
@@ -296,7 +284,7 @@ class MassModel:
         return list(self.params)
 
     def per_cell(self, cell: str, common: set[str]) -> MassModel:
-        """This model with every parameter *not* in ``common`` renamed ``<name>_<cell>``.
+        """This model with every parameter not in ``common`` renamed ``<name>_<cell>``.
 
         For simultaneous fits in kinematic cells: add the cells' costs and the parameters
         that keep their name (e.g. the masses) are shared, the renamed ones are per cell.
@@ -367,11 +355,6 @@ def build_model(
     ``tie_widths=True`` fixes sigma_k = sigma_1S * m_k / m_1S (PDG mass ratio), as in
     JHEP06(2013)064: the relative momentum resolution, and so sigma/m, is about the same
     for all three peaks. It removes two width parameters.
-
-    Examples::
-
-        build_model(("1S",), window=(9.0, 9.9))
-        build_model(signal="crystal_ball", share={"alpha_2S": "alpha_1S", "alpha_3S": "alpha_1S"})
     """
     components: dict[str, Shape] = {}
     for peak in peaks:

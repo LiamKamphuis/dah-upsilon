@@ -57,7 +57,8 @@ for name in SCAN:
           f"{1e3 * (fixed[0] - best):>9.4f}/{1e3 * (fixed[1] - best):+.4f}{1e3 * by_hand[name]:>13.4f}")
 ups.save_json(errors, f"errors_1S_{args.signal}.json", args.dataset)
 
-# A scan of how bin width may affect the fit, testing binned fit parameters against an unbinned fit
+# A scan of how bin width may affect the fit, testing binned fit parameters against an unbinned fit.
+# This is what takes a long time by the way
 unbinned = fit_1s if not args.binned else ups.fit(fit_1s.model, events["mass"], start=fit_1s.values, progress=False)
 mu0, err0, sigma0 = (unbinned.values["mu_1S"], unbinned.errors["mu_1S"], unbinned.values["sigma_1S"])
 print(f"\nBin width scan (1S, sigma = {1e3 * sigma0:.1f} MeV/c^2; unbinned error {1e3 * err0:.4f} MeV/c^2)")

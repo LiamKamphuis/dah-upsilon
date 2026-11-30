@@ -22,7 +22,7 @@ from .models import TAIL_PARAMS, MassModel
 Y_EDGES = (2.0, 3.0, 3.5, 4.5)
 PT_EDGES = (0.0, 3.0, 6.0, 10.0, 15.0)
 
-
+# Creating a dataclass to hold fit results is quite helpful when analysing and comparing multiple fits.
 @dataclass
 class FitResult:
     model: MassModel
@@ -230,9 +230,7 @@ def _converged(m: Minuit) -> bool:
     pinned at a limit.
 
     The last two catch false minima Minuit still calls valid: a double Crystal Ball that
-    collapses to one Crystal Ball (ratio -> its limit 1, frac meaningless). Seen at a 3 GeV
-    softer-muon cut (-2 ln L worse by 649) and on the fiducial sample (worse by 548). A
-    parameter legitimately at a limit only costs one extra SIMPLEX + MIGRAD pass.
+    collapses to one Crystal Ball (ratio -> its limit 1, frac meaningless).
     """
     return m.valid and m.fmin.has_accurate_covar and not m.fmin.has_parameters_at_limit
 

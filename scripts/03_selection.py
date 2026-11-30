@@ -4,17 +4,15 @@
 2. Fit-free sideband estimate: which variable separates signal from background at all
 3. Cut scan on that variable, one three-peak fit per cut: purity, S/sqrt(S+B) and, what the
    measurement needs, the statistical error on each mass.
-4. Does the cut move the mass? Fits in independent slices of the cut variable.
 """
 import argparse
 
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy import stats
 
 import upsilon as ups
 from upsilon.io import MIN_MUON_PT, output_subdir
-from upsilon.models import BASELINE_SIGNAL, TAIL_PARAMS, share_tails
+from upsilon.models import BASELINE_SIGNAL, share_tails
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--dataset", default="small")
@@ -24,7 +22,7 @@ events = ups.load(args.dataset)
 for name, sample in ((args.dataset, events), ("mc", ups.load("mc"))):
     print(f"{name}: {len(ups.select_muons(sample))} of {len(sample)} events pass soft muon pT >= {MIN_MUON_PT} GeV")
 # Step 1: each observable against mass
-# pt1 is muon 1 of the pair, not the softer one (pt1 > pt2 in about half of the events);
+# pt1 is muon 1 of the pair
 # ranges as in the variables plot of 01_measure_masses.py
 ups.plotting.plot_vs_mass(events, ("eta", "p", "pt", "pt1"),
                           ranges={"eta": (1.5, 5.5), "p": (0, 500), "pt": (0, 30), "pt1": (0, 20)},
@@ -56,15 +54,15 @@ ax.margins(0.05)  # the LHCb style sets zero margins, which puts end points on t
 ax.legend()
 ups.plotting.save_figure(fig, f"{output_subdir(args.dataset)}/sideband_purity.png")
 
-# Step 3, with fits. Purity scan: cut on the softer muon's pT (combinatorial background is mostly a soft
-# muon paired with anything; dimuon pT and eta barely separate signal from background).
+# Step 3, with fits. Purity scan: cut on the softer muon's pT (combinatorial background seems to be
+# mostly a soft muon paired with anything; dimuon pT and eta barely separate signal from background).
 # Each cut gets one three-peak baseline fit, which gives both figures of merit:
 #   - S, B in mu +- 2 sigma per peak -> purity S/(S+B) and S/sqrt(S+B)
 #   - the HESSE error on each mass, most impactful on a mass measurement.
 CUTS = np.round(np.arange(1.0, 4.01, 0.25), 2)  # GeV; 1.0 = no cut
 PEAKS = ("1S", "2S", "3S")
 model = ups.build_model(signal=BASELINE_SIGNAL, share=share_tails(BASELINE_SIGNAL), tie_widths=True)
-# Every cut and slice starts from the no-cut fit: from the default start, MIGRAD sometimes
+# Every cut starts from the no-cut fit: from the default start, MIGRAD sometimes
 # lands in a false minimum where the double CB collapses to one CB (ratio -> 1), with
 # -2 ln L worse by ~650 but a minimum Minuit still calls valid.
 reference = ups.fit(model, events["mass"], binned=True, progress=False).values
@@ -84,32 +82,7 @@ for cut in CUTS:
         f"{p}: P={row[p]['purity']:.3f} S/sqrt(S+B)={row[p]['signif']:.0f} "
         f"err={1e3 * row[p]['err']:.3f} MeV" for p in PEAKS))
 
-# Step 4, mass stability. A cut's sample shares most events with the no-cut sample, so the shift
-# between the two fits has a correlated error that neither fit's error gives (and Barlow's
-# sqrt(err_cut^2 - err_all^2) assumes a random subset, while a cut removes mostly background).
-# Independent slices of the cut variable avoid this: if the mass is the same in every slice,
-# no cut on it can move the mass. Coarser than CUTS, so every slice has a usable 3S peak.
-# Tails fixed to the no-cut fit (as in 05_momentum_scale.py): floated per slice they are not
-# constrained in the background-dominated low slices.
-tails = {f"{t}_1S": reference[f"{t}_1S"] for t in TAIL_PARAMS[BASELINE_SIGNAL]}
-SLICES = (1.0, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, np.inf)  # below 2 GeV there is almost no 3S
-slices = []
-for lo, hi in zip(SLICES[:-1], SLICES[1:]):
-    sel = (pt_min >= lo) & (pt_min < hi)
-    r = ups.fit(model, events["mass"][sel], binned=True, start=reference, fix=tails, progress=False)
-    slices.append({"lo": lo, "hi": hi, "centre": float(np.median(pt_min[sel])), "valid": r.valid,
-                   **{p: {"mu": r.values[f"mu_{p}"], "err": r.errors[f"mu_{p}"]} for p in PEAKS}})
-flatness = {}
-for p in PEAKS:
-    mu, err = (np.array([sl[p][k] for sl in slices]) for k in ("mu", "err"))
-    mean = np.average(mu, weights=err**-2)
-    chi2 = float(np.sum(((mu - mean) / err) ** 2))
-    flatness[p] = {"mean": mean, "chi2": chi2, "ndof": len(mu) - 1}
-    print(f"{p} in softer-muon pT slices: chi2/ndof (flat) = {chi2:.1f}/{len(mu) - 1}, "
-          f"p = {stats.chi2.sf(chi2, len(mu) - 1):.2g}")
-
-ups.save_json({"sideband": sideband, "cuts": scan, "slices": slices, "flatness": flatness},
-              "selection.json", args.dataset)
+ups.save_json({"sideband": sideband, "cuts": scan}, "selection.json", args.dataset)
 
 # One figure per figure of merit, for side-by-side panels in the report
 cuts = np.array(CUTS)
