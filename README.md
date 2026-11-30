@@ -27,38 +27,3 @@ result = ups.fit(model, events["mass"])                 # extended unbinned ML (
 print(result.summary())                                 # values, HESSE errors; minos=True for MINOS
 ups.plotting.plot_fit(result, save="fit_1S.png")        # data, model, components, pulls
 ```
-
-Model choice is a set of arguments, so alternatives are one-line changes:
-
-```python
-ups.build_model(signal="crystal_ball",
-                share={"alpha_2S": "alpha_1S", "alpha_3S": "alpha_1S"})
-ups.fit(model, mass, fix={"alpha_1S": 1.7, "n_1S": 2.5})   # e.g. tails fixed from MC
-```
-
-## Layout
-
-The package holds the reusable fitting machinery; each script is one section of the report and
-writes its figures to `output/figures/<dataset>/` and its numerical results to `output/results/<dataset>/`
-(both gitignored).
-
-| Path | Contents |
-|---|---|
-| `src/upsilon/io.py` | binary reader, the selection (`select_muons`, `MIN_MUON_PT`), rapidity, sideband subtraction, output paths |
-| `src/upsilon/models.py` | shapes normalised on the fit window (Gaussian, double Gaussian, Crystal Ball, double Crystal Ball; exponential background), `MassModel` (Σ N_k·shape_k, parameter sharing, per-cell renaming), `build_model()` |
-| `src/upsilon/fitting.py` | `fit()` and simultaneous `fit_cells()` → `FitResult`, with convergence checks and restarts |
-| `src/upsilon/compare.py` | goodness of fit, likelihood ratio, AIC/BIC, correlations, likelihood scans |
-| `src/upsilon/masses.py` | MC shape bias, mass differences, momentum-scale calibration |
-| `src/upsilon/plotting.py` | observables, fit overlay, residuals/pulls, likelihood scans; mplhep LHCb style |
-
-| Script | Brief task / report section |
-|---|---|
-| `scripts/01_measure_masses.py` | tasks 1–4: observables, Gaussian 1S fit, errors by hand (−2 ln L scans), bin-width scan, three-peak fit, residuals |
-| `scripts/02_signal_shape.py` | task 5: shapes fitted to MC and data, model comparison, MC-tail test, correlations |
-| `scripts/03_selection.py` | task 6: sideband purity, cut scan |
-| `scripts/04_kinematic_bins.py` | task 7: simultaneous fit in (pT, y) cells with common masses |
-| `scripts/05_momentum_scale.py` | data − MC peak position against p and softer-muon pT |
-| `scripts/06_final_masses.py` | task 8: masses ± stat ± fit model ± momentum scale from the kinematic-cell fit (bias-corrected, fiducial region); 1S-calibration cross-check |
-| `scripts/07_toys.py` | fit validation: pulls from pseudo-experiments |
-
-Scripts are numbered in the order of the brief's tasks. They take `--dataset small|full|mc` (default `small` for quick runs; use `full` for the report).
